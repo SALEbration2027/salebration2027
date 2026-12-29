@@ -105,7 +105,10 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 #pratinjau{max-width:140px;max-height:140px;background:#fff;border-radius:8px;display:block;margin:8px 0}
 .booth button{width:100%;border:2px solid var(--line);border-radius:10px;padding:8px}
 #popup{width:min(92vw,360px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;text-align:center}
-#popup::backdrop{background:rgba(0,0,0,.6)}#popGambar img{width:120px;height:120px;object-fit:contain;background:#fff;border-radius:8px}
+#popup::backdrop{background:rgba(0,0,0,.6)}#popGambar img{width:100%;height:min(300px,38vh);object-fit:contain;background:#fff;border-radius:10px}
+#popup{max-height:94vh;overflow:auto}#popup h2{margin:10px 0 0}
+#popup[open]{animation:besar .25s ease-out}@keyframes besar{from{transform:scale(.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){#popup[open]{animation:none}}
 #batalB{width:100%;margin-top:8px}#galatB{color:var(--brand);font-weight:600}
 </style>
 </head>
