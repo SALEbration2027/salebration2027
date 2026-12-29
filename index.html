@@ -110,6 +110,8 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 #popup[open]{animation:besar .25s ease-out}@keyframes besar{from{transform:scale(.4);opacity:0}}
 @media(prefers-reduced-motion:reduce){#popup[open]{animation:none}}
 #batalB{width:100%;margin-top:8px}#galatB{color:var(--brand);font-weight:600}
+#pasang{width:min(92vw,360px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;text-align:center}
+#pasang::backdrop{background:rgba(0,0,0,.6)}#salinTautan,#nanti{margin-top:8px}
 </style>
 </head>
 <body>
@@ -124,6 +126,9 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 <label for="info">Tahu acara dari</label><select id="info" required><option value="">Pilih</option><option>Instagram</option><option>TikTok</option><option>Teman atau keluarga</option><option>Tenant</option><option>Lewat lokasi</option><option>Lainnya</option></select>
 <p>Data dipakai hanya untuk keperluan acara SALEbration.</p><button class="utama">Ambil nomor registrasi</button><p>Sudah daftar hari ini tapi halaman tertutup? Isi nama dan WhatsApp yang sama, lalu:</p><button type="button" id="pulihkan">Buka halaman saya</button><p id="pesan" role="status"></p></form>
 <div id="sukses" class="tiket" hidden>Nomor registrasi Anda<b id="no"></b><span id="siapa"></span><p style="color:inherit">Tunjukkan layar ini ke petugas, lalu isi belanja Anda di bawah.</p><button id="ulang" type="button">Daftarkan orang lain</button></div>
+<button type="button" id="bukaPasang" class="utama" hidden>Simpan ke layar utama HP</button>
+<dialog id="pasang"><h2>Simpan halaman Anda</h2><p>Pasang di layar utama HP, supaya mudah dibuka lagi kalau tertutup.</p><p id="caraPasang" role="status"></p>
+<button type="button" class="utama" id="tombolPasang">Pasang sekarang</button><button type="button" id="salinTautan">Salin tautan saya</button> <button type="button" id="nanti">Nanti saja</button></dialog>
 <section id="belanja" hidden><h2>Belanja di booth</h2><p>Simpan struk asli, lalu tunjukkan ke meja panitia untuk diverifikasi. Total dihitung selama 3 hari; pakai nomor WhatsApp yang sama setiap datang.</p>
 <label>Ketuk brand tempat Anda belanja</label><div id="booth" class="booth"></div><p id="pesanB" role="status"></p>
 <dialog id="popup"><form id="fb"><div id="popGambar"></div><h2 id="popNama"></h2><label for="nominal">Nominal belanja (Rp)</label><input id="nominal" inputmode="numeric" required maxlength="13" autocomplete="off">
@@ -330,16 +335,41 @@ function belanjaPetugas(){
 }
 const pulih=db.collection('salebration_pulih');
 const idPulih=(waId,nama)=>waId+'_'+nama.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+let ajakan=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ajakan=e});
+function siapkanPasang(v){
+  const url=location.href.split('#')[0]+'#daftar/'+v.hp+'/'+encodeURIComponent(v.nama);
+  history.replaceState(null,'',url);
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
+  if(!document.querySelector('link[rel=manifest]')){
+    const ikon=n=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
+      x.fillStyle='#c2185b';x.fillRect(0,0,n,n);x.fillStyle='#ffd447';x.textAlign='center';x.textBaseline='middle';x.font=`bold ${n*.5}px sans-serif`;x.fillText('SB',n/2,n/2);return c.toDataURL('image/png')};
+    const tambah=(rel,href)=>{const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l)};
+    tambah('apple-touch-icon',ikon(180));
+    tambah('manifest','data:application/manifest+json,'+encodeURIComponent(JSON.stringify({name:'SALEbration',short_name:'SALEbration',start_url:url,scope:url.split('#')[0],display:'standalone',background_color:'#d63277',theme_color:'#c2185b',
+      icons:[192,512].map(n=>({src:ikon(n),sizes:n+'x'+n,type:'image/png'}))})));
+  }
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const cara=ios?'Di iPhone: buka di Safari, tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama".':'Di Android: buka di Chrome, tekan menu ⋮, lalu pilih "Tambahkan ke layar utama" atau "Instal aplikasi".';
+  const buka=()=>{$('caraPasang').textContent=cara;if(!$('pasang').open)$('pasang').showModal()};
+  $('bukaPasang').hidden=false;$('bukaPasang').onclick=buka;$('nanti').onclick=()=>$('pasang').close();
+  $('tombolPasang').onclick=async()=>{
+    if(!ajakan){$('caraPasang').textContent='Pasang otomatis belum tersedia di browser ini. '+cara;return}
+    ajakan.prompt();const h=await ajakan.userChoice;ajakan=null;if(h.outcome==='accepted')$('pasang').close();
+  };
+  $('salinTautan').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('caraPasang').textContent='Tautan disalin. Tempel di Chrome atau Safari.'}catch(e){$('caraPasang').textContent='Tautan tidak bisa disalin otomatis. '+cara}};
+  if(!v.sudahDiajak){v.sudahDiajak=true;try{localStorage.setItem('salebration-tiket',JSON.stringify(v))}catch(e){}buka()}
+}
 function formPublik(){
   $('publik').hidden=false;document.body.classList.add('publik');
-  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci)belanjaPeserta(v);
+  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){belanjaPeserta(v);siapkanPasang(v)}
     if(v.hp)wa.doc(hariIni()+'_'+v.hp).onSnapshot({includeMetadataChanges:true},d=>{
       if(d.metadata.fromCache||d.metadata.hasPendingWrites||(d.exists&&d.data().no===v.no))return;
       try{localStorage.removeItem('salebration-tiket')}catch(e){}
       location.reload();
     },()=>{})};
   try{const v=JSON.parse(localStorage.getItem('salebration-tiket'));if(v&&v.hari===hariIni())tiket(v)}catch(e){}
-  $('ulang').onclick=()=>{try{localStorage.removeItem('salebration-tiket')}catch(e){}location.reload()};
+  $('ulang').onclick=()=>{try{localStorage.removeItem('salebration-tiket')}catch(e){}history.replaceState(null,'','#daftar');location.reload()};
   $('pulihkan').onclick=async()=>{
     const nama=$('nama').value.trim(), hp=$('hp').value.replace(/\D/g,'').replace(/^0/,'62'), waId=hariIni()+'_'+hp, server={source:'server'};
     if(!nama||!hp){$('pesan').textContent='Isi nama dan nomor WhatsApp dulu.';return}
@@ -534,7 +564,9 @@ function petugas(){
   });
 }
 addEventListener('hashchange',()=>location.reload());
-location.hash==='#daftar'?formPublik():petugas();
+location.hash.startsWith('#daftar')?formPublik():petugas();
+const bagian=location.hash.split('/');
+if(bagian[0]==='#daftar'&&bagian.length===3&&$('sukses').hidden){$('hp').value=bagian[1];$('nama').value=decodeURIComponent(bagian[2]);$('pulihkan').click()}
 </script>
 </body>
 </html>
