@@ -322,7 +322,12 @@ function belanjaPetugas(){
 }
 function formPublik(){
   $('publik').hidden=false;document.body.classList.add('publik');
-  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci)belanjaPeserta(v)};
+  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci)belanjaPeserta(v);
+    if(v.hp)wa.doc(hariIni()+'_'+v.hp).onSnapshot({includeMetadataChanges:true},d=>{
+      if(d.metadata.fromCache||d.metadata.hasPendingWrites||(d.exists&&d.data().no===v.no))return;
+      try{localStorage.removeItem('salebration-tiket')}catch(e){}
+      location.reload();
+    },()=>{})};
   try{const v=JSON.parse(localStorage.getItem('salebration-tiket'));if(v&&v.hari===hariIni())tiket(v)}catch(e){}
   $('ulang').onclick=()=>{try{localStorage.removeItem('salebration-tiket')}catch(e){}location.reload()};
   $('f').onsubmit=async e=>{
