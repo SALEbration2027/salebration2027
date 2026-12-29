@@ -103,6 +103,10 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 #daftarB img{width:56px;height:56px;object-fit:contain;background:#fff;vertical-align:middle;border-radius:6px}
 #tempel{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--mute);margin:8px 0;caret-color:transparent}
 #pratinjau{max-width:140px;max-height:140px;background:#fff;border-radius:8px;display:block;margin:8px 0}
+.booth button{width:100%;border:2px solid var(--line);border-radius:10px;padding:8px}
+#popup{width:min(92vw,360px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;text-align:center}
+#popup::backdrop{background:rgba(0,0,0,.6)}#popGambar img{width:120px;height:120px;object-fit:contain;background:#fff;border-radius:8px}
+#batalB{width:100%;margin-top:8px}#galatB{color:var(--brand);font-weight:600}
 </style>
 </head>
 <body>
@@ -118,10 +122,9 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 <p>Data dipakai hanya untuk keperluan acara SALEbration.</p><button class="utama">Ambil nomor registrasi</button><p id="pesan" role="status"></p></form>
 <div id="sukses" class="tiket" hidden>Nomor registrasi Anda<b id="no"></b><span id="siapa"></span><p style="color:inherit">Tunjukkan layar ini ke petugas, lalu isi belanja Anda di bawah.</p><button id="ulang" type="button">Daftarkan orang lain</button></div>
 <section id="belanja" hidden><h2>Belanja di booth</h2><p>Simpan struk asli, lalu tunjukkan ke meja panitia untuk diverifikasi. Total dihitung selama 3 hari; pakai nomor WhatsApp yang sama setiap datang.</p>
-<form id="fb"><label>Pilih brand / booth</label><div id="booth" class="booth" role="radiogroup" aria-label="Pilih booth"></div>
-<label for="nominal">Nominal belanja (Rp)</label><input id="nominal" inputmode="numeric" required maxlength="13">
-
-<button class="utama">Kirim belanja</button><p id="pesanB" role="status"></p></form>
+<label>Ketuk brand tempat Anda belanja</label><div id="booth" class="booth"></div><p id="pesanB" role="status"></p>
+<dialog id="popup"><form id="fb"><div id="popGambar"></div><h2 id="popNama"></h2><label for="nominal">Nominal belanja (Rp)</label><input id="nominal" inputmode="numeric" required maxlength="13" autocomplete="off">
+<button class="utama">Kirim belanja</button><button type="button" id="batalB">Batal</button><p id="galatB" role="alert"></p></form></dialog>
 <p><b id="totalB"></b></p><ul id="riwayat"></ul></section>
 </div>
 </div>
@@ -193,10 +196,12 @@ function kunciUntuk(hp){
 }
 function belanjaPeserta(v){
   const c=belanjaDari(v.kunci);$('belanja').hidden=false;
+  let dipilih='';
+  const buka=b=>{dipilih=b.nama;$('fb').reset();$('galatB').textContent='';$('pesanB').textContent='';$('popNama').textContent=b.nama;$('popGambar').replaceChildren(gambarBrand(b));$('popup').showModal();$('nominal').focus()};
+  $('batalB').onclick=()=>$('popup').close();
   boothCol.onSnapshot(s=>{
-    const pilih=$('booth').querySelector(':checked')?.value;
-    $('booth').replaceChildren(...boothDari(s).map(b=>{const l=document.createElement('label'),r=document.createElement('input'),n=document.createElement('div');
-      r.type='radio';r.name='booth';r.value=b.nama;r.checked=b.nama===pilih;n.textContent=b.nama;l.append(gambarBrand(b),n,r);return l}));
+    $('booth').replaceChildren(...boothDari(s).map(b=>{const t=document.createElement('button'),n=document.createElement('div');
+      t.type='button';n.textContent=b.nama;t.append(gambarBrand(b),n);t.onclick=()=>buka(b);return t}));
     if(!s.size)$('booth').textContent='Daftar booth belum tersedia.';
   });
   c.onSnapshot(s=>{
@@ -207,12 +212,12 @@ function belanjaPeserta(v){
   },()=>$('pesanB').textContent='Riwayat belum bisa dimuat.');
   $('nominal').oninput=e=>{const n=angkaSaja(e.target.value);e.target.value=n?n.toLocaleString('id-ID'):''};
   $('fb').onsubmit=async e=>{e.preventDefault();
-    const booth=$('booth').querySelector(':checked')?.value,nominal=angkaSaja($('nominal').value),tombol=$('fb').querySelector('button');
-    if(!booth||!nominal){$('pesanB').textContent='Pilih booth dan isi nominal.';return}
+    const booth=dipilih,nominal=angkaSaja($('nominal').value),tombol=$('fb').querySelector('.utama');
+    if(!booth||!nominal){$('galatB').textContent='Isi nominal belanja.';return}
     if(!confirm(`Kirim ${rp(nominal)} di ${booth}?`))return;
-    tombol.disabled=true;$('pesanB').textContent='Mengirim…';
-    try{await c.add({no:v.no,nama:v.nama,hp:v.hp,tipe:v.tipe,booth,nominal,status:'menunggu',t:Date.now()});$('fb').reset();$('pesanB').textContent='Terkirim. Bawa struk ke meja panitia.'}
-    catch(err){$('pesanB').textContent='Gagal mengirim ('+err.code+').'}
+    tombol.disabled=true;$('galatB').textContent='Mengirim…';
+    try{await c.add({no:v.no,nama:v.nama,hp:v.hp,tipe:v.tipe,booth,nominal,status:'menunggu',t:Date.now()});$('popup').close();$('pesanB').textContent=`Terkirim: ${rp(nominal)} di ${booth}. Bawa struk ke meja panitia.`}
+    catch(err){$('galatB').textContent='Gagal mengirim ('+err.code+').'}
     tombol.disabled=false;
   };
 }
