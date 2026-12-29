@@ -122,7 +122,7 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 <label for="jk">Jenis kelamin</label><select id="jk" required><option value="">Pilih</option><option>Perempuan</option><option>Laki-laki</option></select>
 <label for="usia">Kelompok usia</label><select id="usia" required><option value="">Pilih</option><option>Di bawah 18</option><option>18–24</option><option>25–34</option><option>35–44</option><option>45 ke atas</option></select>
 <label for="info">Tahu acara dari</label><select id="info" required><option value="">Pilih</option><option>Instagram</option><option>TikTok</option><option>Teman atau keluarga</option><option>Tenant</option><option>Lewat lokasi</option><option>Lainnya</option></select>
-<p>Data dipakai hanya untuk keperluan acara SALEbration.</p><button class="utama">Ambil nomor registrasi</button><p id="pesan" role="status"></p></form>
+<p>Data dipakai hanya untuk keperluan acara SALEbration.</p><button class="utama">Ambil nomor registrasi</button><p>Sudah daftar hari ini tapi halaman tertutup? Isi nama dan WhatsApp yang sama, lalu:</p><button type="button" id="pulihkan">Buka halaman saya</button><p id="pesan" role="status"></p></form>
 <div id="sukses" class="tiket" hidden>Nomor registrasi Anda<b id="no"></b><span id="siapa"></span><p style="color:inherit">Tunjukkan layar ini ke petugas, lalu isi belanja Anda di bawah.</p><button id="ulang" type="button">Daftarkan orang lain</button></div>
 <section id="belanja" hidden><h2>Belanja di booth</h2><p>Simpan struk asli, lalu tunjukkan ke meja panitia untuk diverifikasi. Total dihitung selama 3 hari; pakai nomor WhatsApp yang sama setiap datang.</p>
 <label>Ketuk brand tempat Anda belanja</label><div id="booth" class="booth"></div><p id="pesanB" role="status"></p>
@@ -131,7 +131,7 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 <p><b id="totalB"></b></p><ul id="riwayat"></ul></section>
 </div>
 </div>
-<form id="login" hidden><h2>Masuk petugas</h2><label for="email">Username</label><input id="email" required autocomplete="username" autocapitalize="none"><label for="sandi">Kata sandi</label><input id="sandi" type="password" required autocomplete="current-password"><button class="utama">Masuk</button><p id="galat" role="status"></p></form>
+<form id="login" hidden><h2>Masuk petugas</h2><p>Pengunjung? <a href="#daftar" onclick="setTimeout(()=>location.reload())" style="color:var(--brand)">Buka halaman pendaftaran</a></p><label for="email">Username</label><input id="email" required autocomplete="username" autocapitalize="none"><label for="sandi">Kata sandi</label><input id="sandi" type="password" required autocomplete="current-password"><button class="utama">Masuk</button><p id="galat" role="status"></p></form>
 <div id="notif" role="alert" hidden></div>
 <main hidden>
 <header><h1>Registrasi Pengunjung SALEbration</h1><p id="status" role="status"></p><div class="aksi"><button id="suara" type="button">Aktifkan suara notifikasi</button><button id="keluar" type="button">Keluar</button></div></header>
@@ -328,6 +328,8 @@ function belanjaPetugas(){
     stop(){lepas.forEach(f=>f());lepas=[];semua=[];gambar()}
   };
 }
+const pulih=db.collection('salebration_pulih');
+const idPulih=(waId,nama)=>waId+'_'+nama.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 function formPublik(){
   $('publik').hidden=false;document.body.classList.add('publik');
   const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci)belanjaPeserta(v);
@@ -338,27 +340,39 @@ function formPublik(){
     },()=>{})};
   try{const v=JSON.parse(localStorage.getItem('salebration-tiket'));if(v&&v.hari===hariIni())tiket(v)}catch(e){}
   $('ulang').onclick=()=>{try{localStorage.removeItem('salebration-tiket')}catch(e){}location.reload()};
+  $('pulihkan').onclick=async()=>{
+    const nama=$('nama').value.trim(), hp=$('hp').value.replace(/\D/g,'').replace(/^0/,'62'), waId=hariIni()+'_'+hp, server={source:'server'};
+    if(!nama||!hp){$('pesan').textContent='Isi nama dan nomor WhatsApp dulu.';return}
+    $('pesan').textContent='Mencari…';
+    try{
+      const [p,w]=await Promise.all([pulih.doc(idPulih(waId,nama)).get(server),wa.doc(waId).get(server)]);
+      if(!p.exists||!w.exists||w.data().no!==p.data().no){$('pesan').textContent='Data tidak ditemukan. Pastikan nama dan nomor sama persis, atau hubungi petugas.';return}
+      const v={no:p.data().no,nama,hari:hariIni(),hp,tipe:p.data().tipe,kunci:p.data().kunci};
+      try{localStorage.setItem('salebration-tiket',JSON.stringify(v));localStorage.setItem('salebration-kunci-'+hp,v.kunci)}catch(err){}
+      $('pesan').textContent='';tiket(v);
+    }catch(err){$('pesan').textContent='Gagal memuat ('+err.code+'). Coba lagi atau hubungi petugas.'}
+  };
   $('f').onsubmit=async e=>{
     e.preventDefault();
     const nama=$('nama').value.trim(), hp=$('hp').value.replace(/\D/g,'').replace(/^0/,'62'), tombol=$('f').querySelector('button');
     if(!nama){$('pesan').textContent='Isi nama Anda.';return}
     if(!/^628[1-9]\d{7,10}$/.test(hp)||/(\d)\1{6,}/.test(hp)){$('pesan').textContent=hp?'Nomor WhatsApp belum benar. Contoh: 081234567890.':'Nomor WhatsApp wajib diisi.';$('hp').focus();return}
     tombol.disabled=true;$('pesan').textContent='Mengirim…';
-    const waId=hariIni()+'_'+hp;
+    const waId=hariIni()+'_'+hp, kunci=kunciUntuk(hp);
     for(let coba=1;;coba++){
       try{
         const no=await db.runTransaction(async tx=>{
           const c=await tx.get(hitung), n=(c.exists?c.data().no:0)+1;
           tx.set(hitung,{no:n});
           tx.set(col.doc(String(n)),{no:n,nama,hp,waId,tipe:$('tipe').value,jk:$('jk').value,usia:$('usia').value,info:$('info').value,t:firebase.firestore.FieldValue.serverTimestamp()});
-          tx.set(wa.doc(waId),{no:n});return n;
+          tx.set(wa.doc(waId),{no:n});tx.set(pulih.doc(idPulih(waId,nama)),{no:n,tipe:$('tipe').value,kunci});return n;
         });
-        const v={no,nama,hari:hariIni(),hp,tipe:$('tipe').value,kunci:kunciUntuk(hp)};
+        const v={no,nama,hari:hariIni(),hp,tipe:$('tipe').value,kunci};
         try{localStorage.setItem('salebration-tiket',JSON.stringify(v))}catch(e){}
         tiket(v);return;
       }catch(err){
         if(coba<6){await new Promise(r=>setTimeout(r,300+Math.random()*700));continue}
-        $('pesan').textContent=err.code==='permission-denied'?'Gagal. Nomor ini mungkin sudah terdaftar hari ini. Hubungi petugas.':'Gagal mengirim ('+err.code+'). Periksa internet lalu coba lagi.';
+        $('pesan').textContent=err.code==='permission-denied'?'Gagal. Nomor ini mungkin sudah terdaftar hari ini. Tekan "Buka halaman saya".':'Gagal mengirim ('+err.code+'). Periksa internet lalu coba lagi.';
         tombol.disabled=false;return;
       }
     }
