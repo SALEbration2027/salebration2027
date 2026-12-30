@@ -112,6 +112,19 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 #batalB{width:100%;margin-top:8px}#galatB{color:var(--brand);font-weight:600}
 #pasang{width:min(92vw,360px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;text-align:center}
 #pasang::backdrop{background:rgba(0,0,0,.6)}#salinTautan,#nanti{margin-top:8px}
+#promo{grid-column:1/-1;position:relative;overflow:hidden;border-radius:18px;padding:20px 16px;margin-bottom:16px;text-align:center;color:#fff;background:linear-gradient(120deg,#8e0e4f,#d81b60,#f0621e,#8e0e4f);background-size:300% 300%;box-shadow:0 8px 24px rgba(194,24,91,.35)}
+#promo *{color:inherit;margin:4px 0}#promo .piala{font-size:54px;display:inline-block}#promo h2{font-size:clamp(22px,6.5vw,32px);line-height:1.15;color:#ffe37a;text-transform:uppercase}
+#promo ol{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;padding:0;margin-top:12px;font-size:13px}#promo li{background:rgba(255,255,255,.18);border-radius:12px;padding:8px 4px}#promo li b{display:block;font-size:24px}
+#promo small{display:block;opacity:.9;margin-top:8px}
+.konfeti{position:fixed;top:-12px;width:8px;height:14px;pointer-events:none;z-index:50;border-radius:2px}
+@media(prefers-reduced-motion:no-preference){
+#promo{animation:geser 8s ease infinite,muncul .6s ease-out}#promo::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);transform:translateX(-100%);animation:kilau 4s infinite;pointer-events:none}
+#promo .piala{animation:goyang 1.8s ease-in-out infinite}#promo h2{animation:denyut 2s ease-in-out infinite}#promo li{animation:muncul .6s ease-out backwards}#promo li:nth-child(2){animation-delay:.2s}#promo li:nth-child(3){animation-delay:.4s}
+#sukses:not([hidden]),#belanja:not([hidden]){animation:muncul .7s ease-out}#f .utama{animation:denyut 2s ease-in-out infinite}
+.booth button{animation:muncul .5s ease-out;transition:transform .15s}.booth button:hover,.booth button:active{transform:scale(1.06)}
+#riwayat li{animation:muncul .4s ease-out}}
+@keyframes geser{50%{background-position:100% 50%}}@keyframes muncul{from{opacity:0;transform:translateY(24px)}}@keyframes kilau{60%,100%{transform:translateX(100%)}}
+@keyframes goyang{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(10deg) scale(1.15)}}@keyframes denyut{50%{transform:scale(1.04)}}
 </style>
 </head>
 <body>
@@ -224,7 +237,7 @@ function belanjaPeserta(v){
     if(!booth||!nominal){$('galatB').textContent='Isi nominal belanja.';return}
     if(!confirm(`Kirim ${rp(nominal)} di ${booth}?`))return;
     tombol.disabled=true;$('galatB').textContent='Mengirim…';
-    try{await c.add({no:v.no,nama:v.nama,hp:v.hp,tipe:v.tipe,booth,nominal,status:'menunggu',t:Date.now()});$('popup').close();$('pesanB').textContent=`Terkirim: ${rp(nominal)} di ${booth}. Bawa struk ke meja panitia.`}
+    try{await c.add({no:v.no,nama:v.nama,hp:v.hp,tipe:v.tipe,booth,nominal,status:'menunggu',t:Date.now()});$('popup').close();konfeti(35);$('pesanB').textContent=`Terkirim: ${rp(nominal)} di ${booth}. Bawa struk ke meja panitia.`}
     catch(err){$('galatB').textContent='Gagal mengirim ('+err.code+').'}
     tombol.disabled=false;
   };
@@ -360,9 +373,25 @@ function siapkanPasang(v){
   $('salinTautan').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('caraPasang').textContent='Tautan disalin. Tempel di Chrome atau Safari.'}catch(e){$('caraPasang').textContent='Tautan tidak bisa disalin otomatis. '+cara}};
   if(!v.sudahDiajak){v.sudahDiajak=true;try{localStorage.setItem('salebration-tiket',JSON.stringify(v))}catch(e){}buka()}
 }
+const gerak=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function konfeti(n){
+  if(!gerak())return;
+  const warna=['#ffd447','#d81b60','#f0621e','#26c6da','#7cb342'];
+  for(let i=0;i<n;i++){
+    const k=document.createElement('i');k.className='konfeti';k.style.left=Math.random()*100+'vw';k.style.background=warna[i%warna.length];document.body.append(k);
+    k.animate([{transform:'translate(0,0) rotate(0)'},{transform:`translate(${Math.random()*120-60}px,105vh) rotate(${Math.random()*900}deg)`}],
+      {duration:2200+Math.random()*1800,delay:Math.random()*600,easing:'ease-in',fill:'backwards'}).onfinish=()=>k.remove();
+  }
+}
+function pasangPromo(){
+  const p=document.createElement('section');p.id='promo';
+  p.innerHTML='<div class="piala" aria-hidden="true">🏆</div><h2>Undian Berhadiah<br>Top Spender!</h2><p>Belanja paling banyak, bawa pulang kesempatan memenangkan hadiah 🎁</p><p><b>Total belanja diakumulasi 29–31 Januari 2027</b></p><ol><li><b aria-hidden="true">🛍️</b>Belanja di booth</li><li><b aria-hidden="true">📱</b>Input nominal</li><li><b aria-hidden="true">🧾</b>Verifikasi struk</li></ol><small>Hanya belanja yang sudah diverifikasi panitia yang dihitung. Simpan struk Anda!</small>';
+  document.querySelector('main').prepend(p);konfeti(40);
+}
 function formPublik(){
+  pasangPromo();
   $('publik').hidden=false;document.body.classList.add('publik');
-  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){belanjaPeserta(v);siapkanPasang(v)}
+  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){konfeti(60);belanjaPeserta(v);siapkanPasang(v)}
     if(v.hp)wa.doc(hariIni()+'_'+v.hp).onSnapshot({includeMetadataChanges:true},d=>{
       if(d.metadata.fromCache||d.metadata.hasPendingWrites||(d.exists&&d.data().no===v.no))return;
       try{localStorage.removeItem('salebration-tiket')}catch(e){}
