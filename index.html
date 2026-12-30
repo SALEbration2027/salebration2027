@@ -142,6 +142,7 @@ main{padding-bottom:80px}#spinInfo{margin-top:16px;border:2px dashed var(--brand
 #spinPop #hasilSpin{font-size:20px;font-weight:800;color:#ffe37a}#daftarHadiah{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}#daftarHadiah span{background:rgba(255,255,255,.16);border-radius:99px;padding:4px 10px;font-size:13px}
 #spinPop>button{color:#3a0620}
 @media(prefers-reduced-motion:no-preference){#spinPop #putar{animation:denyut 1s ease-in-out infinite}}
+#fPeriode fieldset,#fSpin fieldset{border:2px solid var(--line);border-radius:10px;margin:12px 0;padding:10px}#fPeriode legend,#fSpin legend{font-weight:700;color:var(--brand)}
 </style>
 </head>
 <body>
@@ -185,11 +186,10 @@ main{padding-bottom:80px}#spinInfo{margin-top:16px;border:2px dashed var(--brand
 <div class="gulir"><table><thead><tr><th>No</th><th>Waktu</th><th>Nama</th><th>WhatsApp</th><th>Jenis</th><th>Kelamin</th><th>Usia</th><th>Info</th><th>Aksi</th></tr></thead><tbody id="isi"></tbody></table></div></section>
 <section class="full" id="kolomBelanja"><h2>Program Top Spender</h2><form id="fPeriode"><label for="pMulai">Mulai (tanggal dan jam)</label><input id="pMulai" type="datetime-local" required>
 <label for="pSelesai">Selesai (tanggal dan jam)</label><input id="pSelesai" type="datetime-local" required>
-<label for="pJumlah">Jumlah pemenang per kategori</label><input id="pJumlah" type="number" min="1" max="50" value="3" required><button class="utama">Simpan periode</button></form>
+<fieldset><legend>Customer biasa</legend><label for="pJumlah">Jumlah pemenang Top Spender</label><input id="pJumlah" type="number" min="1" max="50" value="3" required><label for="pMin">Minimal total belanja Top Spender (Rp, 0 = tanpa batas)</label><input id="pMin" type="number" min="0" value="0" required></fieldset><fieldset><legend>Jastiper</legend><label for="pJumlahJ">Jumlah pemenang Top Spender</label><input id="pJumlahJ" type="number" min="1" max="50" value="3" required><label for="pMinJ">Minimal total belanja Top Spender (Rp, 0 = tanpa batas)</label><input id="pMinJ" type="number" min="0" value="0" required></fieldset><button class="utama">Simpan periode</button></form>
 <p><button type="button" id="umumkan">Umumkan pemenang</button> <button type="button" id="tarik">Tarik pengumuman</button></p><p id="infoUndian" role="status"></p>
-<h2>Program Spin the Wheel</h2><form id="fSpin"><label for="sMin">Minimal belanja terverifikasi (Rp)</label><input id="sMin" type="number" min="1" required>
-<label for="sHadiah">Hadiah merchandise (satu per baris, maksimal 10)</label><textarea id="sHadiah" rows="5" required></textarea><button class="utama">Simpan pengaturan spin</button></form>
-<div class="gulir"><table><thead><tr><th>No</th><th>Nama</th><th>WhatsApp</th><th>Hadiah</th><th>Aksi</th></tr></thead><tbody id="isiSpin"></tbody></table></div>
+<h2>Program Spin the Wheel</h2><form id="fSpin"><fieldset><legend>Customer biasa</legend><label for="sMin">Minimal belanja terverifikasi (Rp)</label><input id="sMin" type="number" min="1" required><label for="sHadiah">Hadiah merchandise (satu per baris, maksimal 10)</label><textarea id="sHadiah" rows="5" required></textarea></fieldset><fieldset><legend>Jastiper</legend><label for="sMinJ">Minimal belanja terverifikasi (Rp)</label><input id="sMinJ" type="number" min="1" required><label for="sHadiahJ">Hadiah merchandise (satu per baris, maksimal 10)</label><textarea id="sHadiahJ" rows="5" required></textarea></fieldset><button class="utama">Simpan pengaturan spin</button></form>
+<div class="gulir"><table><thead><tr><th>No</th><th>Nama</th><th>WhatsApp</th><th>Jenis</th><th>Hadiah</th><th>Aksi</th></tr></thead><tbody id="isiSpin"></tbody></table></div>
 <h2>Verifikasi struk</h2>
 <input id="cariB" type="search" placeholder="Cari no. registrasi, nama, atau WhatsApp" aria-label="Cari belanja">
 <div class="gulir"><table><thead><tr><th>No</th><th>Nama</th><th>Booth</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="isiB"></tbody></table></div>
@@ -270,16 +270,16 @@ function belanjaPetugas(){
   let semua=[],booth=[],lepas=[],atur=null,diumumkan=false;
   const dalam=d=>!atur||(d.t>=atur.mulai&&d.t<=atur.selesai);
   const keInput=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,16);
-  const info=()=>$('infoUndian').textContent=(atur?`Periode: ${waktu(atur.mulai)} sampai ${waktu(atur.selesai)}, ${atur.jumlah} pemenang per kategori.`:'Periode belum diatur.')+(diumumkan?' Pemenang SUDAH diumumkan.':' Pemenang belum diumumkan.');
+  const info=()=>$('infoUndian').textContent=(atur?`Periode: ${waktu(atur.mulai)} sampai ${waktu(atur.selesai)}, Pemenang: customer ${atur.jumlah}, jastiper ${atur.jumlahJ??atur.jumlah}.`:'Periode belum diatur.')+(diumumkan?' Pemenang SUDAH diumumkan.':' Pemenang belum diumumkan.');
   const gagal=e=>alert('Gagal ('+e.code+').');
   $('fPeriode').onsubmit=async e=>{e.preventDefault();
-    const mulai=new Date($('pMulai').value).getTime(),selesai=new Date($('pSelesai').value).getTime(),jumlah=Number($('pJumlah').value);
+    const mulai=new Date($('pMulai').value).getTime(),selesai=new Date($('pSelesai').value).getTime(),jumlah=Number($('pJumlah').value),jumlahJ=Number($('pJumlahJ').value),min=Number($('pMin').value),minJ=Number($('pMinJ').value);
     if(!(selesai>mulai)){alert('Waktu selesai harus setelah waktu mulai.');return}
-    try{await undian.doc('pengaturan').set({mulai,selesai,jumlah});alert('Periode disimpan.')}catch(err){gagal(err)}
+    try{await undian.doc('pengaturan').set({mulai,selesai,jumlah,jumlahJ,min,minJ});alert('Periode disimpan.')}catch(err){gagal(err)}
   };
   $('umumkan').onclick=async()=>{
     if(!atur){alert('Atur periode dulu.');return}
-    const tunggu=semua.filter(d=>d.status==='menunggu'&&dalam(d)).length, juara=['Customer biasa','Jastiper'].map(t=>peringkat().filter(x=>x.tipe===t).slice(0,atur.jumlah));
+    const tunggu=semua.filter(d=>d.status==='menunggu'&&dalam(d)).length, juara=['Customer biasa','Jastiper'].map(t=>peringkat().filter(x=>x.tipe===t&&x.total>=((t==='Jastiper'?atur.minJ:atur.min)||0)).slice(0,t==='Jastiper'?atur.jumlahJ??atur.jumlah:atur.jumlah));
     if(!juara.flat().length){alert('Belum ada belanja terverifikasi dalam periode.');return}
     const teks=(Date.now()<atur.selesai?'PERHATIAN: periode belum selesai.\n':'')+(tunggu?`PERHATIAN: ${tunggu} transaksi belum diverifikasi.\n`:'')+juara.flat().map(x=>`${x.tipe}: ${x.nama} ${rp(x.total)}`).join('\n')+'\n\nUmumkan sekarang?';
     if(!confirm(teks))return;
@@ -310,7 +310,7 @@ function belanjaPetugas(){
       const tr=baris([d.no,d.nama,d.booth,rp(d.nominal),LABEL[d.status]]),td=tr.insertCell();
       (d.status==='menunggu'?[['Verifikasi','sah'],['Tolak','tolak']]:[['Batalkan','menunggu']]).forEach(([teks,st])=>{const b=document.createElement('button');b.textContent=teks;b.onclick=()=>ubah(d,st);td.append(b)});
       if(saya==='admin'){const h=document.createElement('button');h.type='button';h.textContent='Hapus';h.style.color='var(--brand)';
-        h.onclick=()=>{if(confirm(`Hapus transaksi ${d.nama}, ${d.booth}, ${rp(d.nominal)}? Tidak bisa dibatalkan.`))d.ref.delete().catch(e=>alert('Gagal menghapus ('+e.code+').'))};td.append(h)}
+        h.onclick=()=>{if(confirm(`Hapus transaksi ${d.nama}, ${d.booth}, ${rp(d.nominal)}? Tidak bisa dibatalkan.`))d.ref.delete().then(()=>bersihkanSpin(d.hp)).catch(e=>alert('Gagal menghapus ('+e.code+').'))};td.append(h)}
       return tr}));
     $('top').replaceChildren(...['Customer biasa','Jastiper'].map(tipe=>{
       const k=document.createElement('div'),h=document.createElement('h3'),t=document.createElement('table');h.textContent=tipe;k.className='gulir';
@@ -382,13 +382,13 @@ function belanjaPetugas(){
   let aturSpin=null,spin=null,antre=Promise.resolve(),putaran=0;
   async function urusSpin(){
     const giliran=++putaran;if(!aturSpin||!spin){return}
-    const orangnya={};semua.filter(d=>d.status==='sah').forEach(d=>{const x=orangnya[d.hp]||(orangnya[d.hp]={...d,total:0});x.total+=d.nominal});
+    const orangnya={};semua.filter(d=>d.status==='sah').sort((a,b)=>a.t-b.t).forEach(d=>{orangnya[d.hp]={...d,total:(orangnya[d.hp]?.total||0)+d.nominal}});
     const baris2=[];
     for(const x of Object.values(orangnya)){
-      const id=await sidik(x.hp),t=spin[id],ref=spinCol.doc(id);if(giliran!==putaran)return;
-      if(x.total>=aturSpin.minimal&&!t)antre=antre.then(()=>db.runTransaction(async tx=>{if(!(await tx.get(ref)).exists)tx.set(ref,{hadiah:null,serah:false})})).catch(()=>{});
-      if(x.total<aturSpin.minimal&&t&&!t.hadiah)ref.delete().catch(()=>{});
-      if(t){const tr=baris([x.no,x.nama,x.hp,t.hadiah||'Belum diputar']),td=tr.insertCell();
+      const id=await sidik(x.hp),t=spin[id],ref=spinCol.doc(id),tipe=t?.tipe||x.tipe,batas=aturTipe(aturSpin,tipe).minimal;if(giliran!==putaran)return;
+      if(x.total>=batas&&!t)antre=antre.then(()=>db.runTransaction(async tx=>{if(!(await tx.get(ref)).exists)tx.set(ref,{hadiah:null,serah:false,tipe})})).catch(()=>{});
+      if(x.total<batas&&t&&!t.hadiah)ref.delete().catch(()=>{});
+      if(t){const tr=baris([x.no,x.nama,x.hp,tipe,t.hadiah||'Belum diputar']),td=tr.insertCell();
         if(t.hadiah){if(t.serah)td.textContent='Sudah diserahkan';else{const b=document.createElement('button');b.type='button';b.textContent='Serahkan';
           b.onclick=()=>{if(confirm(`Serahkan ${t.hadiah} ke ${x.nama}?`))ref.update({serah:true}).catch(e=>alert('Gagal ('+e.code+').'))};td.append(b)}}
         baris2.push(tr)}
@@ -396,15 +396,15 @@ function belanjaPetugas(){
     if(giliran===putaran)$('isiSpin').replaceChildren(...baris2);
   }
   $('fSpin').onsubmit=async e=>{e.preventDefault();
-    const minimal=Number($('sMin').value),hadiah=$('sHadiah').value.split('\n').map(x=>x.trim()).filter(Boolean);
-    if(!(minimal>0)||!hadiah.length||hadiah.length>10){alert('Isi minimal belanja dan 1 sampai 10 hadiah.');return}
-    try{await undian.doc('spin').set({minimal,hadiah});alert('Pengaturan spin disimpan.')}catch(err){alert('Gagal ('+err.code+').')}
+    const daftar=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean), isi={minimal:Number($('sMin').value),hadiah:daftar('sHadiah'),minimalJ:Number($('sMinJ').value),hadiahJ:daftar('sHadiahJ')};
+    if(!(isi.minimal>0&&isi.minimalJ>0)||[isi.hadiah,isi.hadiahJ].some(h=>!h.length||h.length>10)){alert('Isi minimal belanja dan 1 sampai 10 hadiah untuk kedua kategori.');return}
+    try{await undian.doc('spin').set(isi);alert('Pengaturan spin disimpan.')}catch(err){alert('Gagal ('+err.code+').')}
   };
   return {
     mulai(){
-      const lepasSpin=[undian.doc('spin').onSnapshot(d=>{aturSpin=d.exists?d.data():null;if(aturSpin){$('sMin').value=aturSpin.minimal;$('sHadiah').value=aturSpin.hadiah.join('\n')}urusSpin()},()=>{}),
+      const lepasSpin=[undian.doc('spin').onSnapshot(d=>{aturSpin=d.exists?d.data():null;if(aturSpin){['','J'].forEach(k=>{const a=aturTipe(aturSpin,k?'Jastiper':'');$('sMin'+k).value=a.minimal;$('sHadiah'+k).value=a.hadiah.join('\n')})}urusSpin()},()=>{}),
         spinCol.onSnapshot(q=>{spin={};q.docs.forEach(d=>spin[d.id]=d.data());urusSpin()},e=>alert('Data spin tidak bisa dibaca ('+e.code+'). Periksa Rules.'))];
-      const lepasUndian=[undian.doc('pengaturan').onSnapshot(d=>{atur=d.exists?d.data():null;if(atur){$('pMulai').value=keInput(atur.mulai);$('pSelesai').value=keInput(atur.selesai);$('pJumlah').value=atur.jumlah}info();gambar()},gagal),
+      const lepasUndian=[undian.doc('pengaturan').onSnapshot(d=>{atur=d.exists?d.data():null;if(atur){$('pMulai').value=keInput(atur.mulai);$('pSelesai').value=keInput(atur.selesai);$('pJumlah').value=atur.jumlah;$('pJumlahJ').value=atur.jumlahJ??atur.jumlah;$('pMin').value=atur.min||0;$('pMinJ').value=atur.minJ||0}info();gambar()},gagal),
         undian.doc('pemenang').onSnapshot(d=>{diumumkan=d.exists;info()},()=>{})];
       lepas=[...lepasUndian,...lepasSpin,db.collectionGroup('salebration_belanja').onSnapshot(s=>{semua=s.docs.map(d=>({...d.data(),ref:d.ref}));gambar();urusSpin()},err=>alert('Data belanja tidak bisa dibaca ('+err.code+'). Periksa Rules.')),
         boothCol.onSnapshot(s=>{booth=boothDari(s);isiBooth($('mBooth'),booth.map(b=>b.nama));
@@ -463,7 +463,7 @@ function popUp(id,isi,tombol){
 async function popPromo(){
   let p,sp;try{p=(await undian.doc('pengaturan').get()).data();sp=(await undian.doc('spin').get()).data()}catch(e){}
   if($('juaraPop')?.open)return;
-  popUp('promoPop','<section id="promo"><div class="piala" aria-hidden="true">🏆</div><h2>Undian Berhadiah<br>Top Spender!</h2><p>Belanja paling banyak dan menangkan hadiahnya 🎁</p><p><b>'+(p?'Periode '+waktu(p.mulai)+' sampai '+waktu(p.selesai):'Periode akan diumumkan panitia')+'</b></p><ol><li><b>🛍️</b>Belanja di booth</li><li><b>📱</b>Input nominal</li><li><b>🧾</b>Verifikasi struk</li></ol><small>Hanya belanja dalam periode dan sudah diverifikasi panitia yang dihitung.</small>'+(sp?'<p><b>🎡 Spin the Wheel:</b> belanja minimal '+rp(sp.minimal)+', putar roda dan dapatkan merchandise!</p>':'')+'</section>','Siap, ikut!');
+  popUp('promoPop','<section id="promo"><div class="piala" aria-hidden="true">🏆</div><h2>Undian Berhadiah<br>Top Spender!</h2><p>Belanja paling banyak dan menangkan hadiahnya 🎁<br>Kategori Customer dan Jastiper dinilai terpisah.</p><p><b>'+(p?'Periode '+waktu(p.mulai)+' sampai '+waktu(p.selesai):'Periode akan diumumkan panitia')+'</b></p><ol><li><b>🛍️</b>Belanja di booth</li><li><b>📱</b>Input nominal</li><li><b>🧾</b>Verifikasi struk</li></ol><small>Hanya belanja dalam periode dan sudah diverifikasi panitia yang dihitung.</small>'+(sp?'<p><b>🎡 Spin the Wheel:</b> minimal belanja customer '+rp(sp.minimal)+', jastiper '+rp(sp.minimalJ??sp.minimal)+'.</p>':'')+'</section>','Siap, ikut!');
   konfeti(40);
 }
 function pantauJuara(hp){
@@ -471,10 +471,11 @@ function pantauJuara(hp){
     const saya=d.exists&&d.data().daftar[await sidik(hp)];
     if(!saya){$('juaraPop')?.remove();return}
     $('promoPop')?.close();
-    popUp('juaraPop','<div id="juara"><p class="besar" aria-hidden="true">🏆</p><h2>Selamat!</h2><p><b>Anda menjadi TOP SPENDER di acara SALEbration.</b></p><p>Silakan kunjungi panitia untuk verifikasi.</p><p>Peringkat '+Number(saya.peringkat)+'</p></div>','Siap');
+    popUp('juaraPop','<div id="juara"><p class="besar" aria-hidden="true">🏆</p><h2>Selamat!</h2><p><b>Anda menjadi TOP SPENDER di acara SALEbration.</b></p><p>Silakan kunjungi panitia untuk verifikasi.</p><p>Kategori '+(saya.tipe==='Jastiper'?'Jastiper':'Customer biasa')+', peringkat '+Number(saya.peringkat)+'</p></div>','Siap');
     konfeti(150);
   },()=>{});
 }
+const aturTipe=(a,tipe)=>tipe==='Jastiper'?{minimal:a.minimalJ??a.minimal,hadiah:a.hadiahJ||a.hadiah}:{minimal:a.minimal,hadiah:a.hadiah};
 function gambarRoda(c,hadiah){
   const x=c.getContext('2d'),n=hadiah.length,a=2*Math.PI/n;
   const warna=[['#d50057','#fff'],['#ffd21f','#2a0416'],['#4a148c','#fff'],['#00e0c6','#06231f'],['#e64a19','#fff'],['#ffffff','#8e0e4f']];
@@ -495,21 +496,22 @@ function gambarRoda(c,hadiah){
   });
   for(let i=0;i<24;i++){const s=i*Math.PI/12;x.beginPath();x.arc(300+286*Math.cos(s),300+286*Math.sin(s),8,0,7);x.fillStyle=i%2?'#fff':'#ff2d75';x.fill()}
 }
-async function pasangSpin(hp){
+async function pasangSpin(hp,tipeSaya){
   if($('spinInfo'))return;
   const kotak=document.createElement('div');kotak.id='spinInfo';$('belanja').prepend(kotak);
   const ref=db.collection('salebration_spin').doc(await sidik(hp));let atur=null,tiketSpin=null,berputar=false,diberi=false;
+  const milik=()=>aturTipe(atur,tiketSpin?.tipe||tipeSaya);
   function tampil(){
     if(!atur){kotak.hidden=true;return}kotak.hidden=false;
     const p=document.createElement('p'),b=document.createElement('button');b.type='button';b.className='utama';
-    if(!tiketSpin)p.textContent=`🎡 Spin the Wheel: belanja terverifikasi minimal ${rp(atur.minimal)} dapat 1x putar, hadiah merchandise!`;
+    if(!tiketSpin)p.textContent=`🎡 Spin the Wheel: belanja terverifikasi minimal ${rp(milik().minimal)} dapat 1x putar, hadiah merchandise!`;
     else if(tiketSpin.hadiah)p.textContent=`🎁 Hadiah spin Anda: ${tiketSpin.hadiah}. `+(tiketSpin.serah?'Sudah diambil.':'Tunjukkan layar ini ke panitia.');
     else{p.textContent='🎡 Selamat! Anda mendapat 1x putar roda hadiah.';b.textContent='Putar sekarang';b.onclick=buka}
     kotak.replaceChildren(p,...(b.textContent?[b]:[]));
   }
   function buka(){
     popUp('spinPop','<div style="padding:16px"><h2>Spin the Wheel</h2><div id="roda"><canvas width="600" height="600"></canvas></div><p id="hasilSpin" role="status"></p><button type="button" id="putar" class="utama">PUTAR!</button></div>','Tutup');
-    const hadiah=atur.hadiah,c=$('roda').firstChild;gambarRoda(c,hadiah);
+    const hadiah=milik().hadiah,c=$('roda').firstChild;gambarRoda(c,hadiah);
     const daftar=document.createElement('div');daftar.id='daftarHadiah';daftar.append(...[...new Set(hadiah)].map(h=>{const t=document.createElement('span');t.textContent='🎁 '+h;return t}));$('hasilSpin').before(daftar);
     $('putar').onclick=async()=>{
       $('putar').disabled=true;berputar=true;
@@ -527,7 +529,7 @@ function formPublik(){
   if(!$('lihatProgram')){const b=document.createElement('button');b.type='button';b.id='lihatProgram';b.textContent='🎁 Lihat program';b.onclick=popPromo;document.body.append(b)}
   try{const h=localStorage.getItem('salebration-hp');if(h)pantauJuara(h)}catch(e){}
   $('publik').hidden=false;document.body.classList.add('publik');
-  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){konfeti(60);belanjaPeserta(v);siapkanPasang(v);popPromo();pasangSpin(v.hp);
+  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){konfeti(60);belanjaPeserta(v);siapkanPasang(v);popPromo();pasangSpin(v.hp,v.tipe);
       try{if(localStorage.getItem('salebration-hp')!==v.hp){localStorage.setItem('salebration-hp',v.hp);pantauJuara(v.hp)}}catch(e){pantauJuara(v.hp)}}
     if(v.hp)wa.doc(hariIni()+'_'+v.hp).onSnapshot({includeMetadataChanges:true},d=>{
       if(d.metadata.fromCache||d.metadata.hasPendingWrites||(d.exists&&d.data().no===v.no))return;
@@ -631,11 +633,15 @@ async function resetSemua(){
   }catch(err){alert('Gagal ('+err.code+'). Periksa Firestore Rules.')}
   tombol.disabled=false;tombol.textContent='Hapus semua & mulai dari nomor 1';
 }
+async function bersihkanSpin(hp){
+  const q=await db.collectionGroup('salebration_belanja').get({source:'server'});
+  if(!q.docs.some(x=>x.data().hp===hp))await db.collection('salebration_spin').doc(await sidik(hp)).delete();
+}
 async function hapus(d){
   clearTimeout(waktuHapus);
   if(hapusNo!==d.no){hapusNo=d.no;tampil();waktuHapus=setTimeout(()=>{hapusNo=0;tampil()},4000);return}
   hapusNo=0;
-  try{const b=db.batch();b.delete(col.doc(String(d.no)));b.delete(wa.doc(d.waId));await b.commit();await nolkanJikaKosong()}catch(err){alert('Gagal menghapus ('+err.code+').')}
+  try{const b=db.batch();b.delete(col.doc(String(d.no)));b.delete(wa.doc(d.waId));await b.commit();await bersihkanSpin(d.hp);await nolkanJikaKosong()}catch(err){alert('Gagal menghapus ('+err.code+').')}
 }
 function tampil(){
   if(saya==='admin')ringkas();
