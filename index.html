@@ -129,6 +129,11 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 .pop::backdrop{background:rgba(0,0,0,.7)}.pop #promo{margin:0;border-radius:0}.pop>button{margin:12px}
 #juara{padding:24px 16px;background:linear-gradient(160deg,#ffd447,#ff9f1c);color:#3a0620}#juara .besar{font-size:72px;margin:0}#juara h2{font-size:26px;color:#8e0e4f;text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){.pop[open]{animation:besar .35s ease-out}#juara .besar{animation:goyang 1.4s ease-in-out infinite}}
+#lihatProgram{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:20;border:0;border-radius:99px;padding:12px 18px;background:#d81b60;color:#fff;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+main{padding-bottom:80px}#spinInfo{margin-top:16px;border:2px dashed var(--brand);border-radius:14px;padding:12px;text-align:center}
+#roda{position:relative;width:min(300px,78vw);margin:16px auto}#roda canvas{width:100%;display:block;border-radius:50%;transition:transform 4.5s cubic-bezier(.15,.7,.1,1)}
+#roda::before{content:"▼";position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-size:30px;color:var(--brand);z-index:1}
+#fSpin textarea{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -174,6 +179,9 @@ body.publik{background:#d63277 url(data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQ
 <label for="pSelesai">Selesai (tanggal dan jam)</label><input id="pSelesai" type="datetime-local" required>
 <label for="pJumlah">Jumlah pemenang per kategori</label><input id="pJumlah" type="number" min="1" max="50" value="3" required><button class="utama">Simpan periode</button></form>
 <p><button type="button" id="umumkan">Umumkan pemenang</button> <button type="button" id="tarik">Tarik pengumuman</button></p><p id="infoUndian" role="status"></p>
+<h2>Program Spin the Wheel</h2><form id="fSpin"><label for="sMin">Minimal belanja terverifikasi (Rp)</label><input id="sMin" type="number" min="1" required>
+<label for="sHadiah">Hadiah merchandise (satu per baris, maksimal 10)</label><textarea id="sHadiah" rows="5" required></textarea><button class="utama">Simpan pengaturan spin</button></form>
+<div class="gulir"><table><thead><tr><th>No</th><th>Nama</th><th>WhatsApp</th><th>Hadiah</th><th>Aksi</th></tr></thead><tbody id="isiSpin"></tbody></table></div>
 <h2>Verifikasi struk</h2>
 <input id="cariB" type="search" placeholder="Cari no. registrasi, nama, atau WhatsApp" aria-label="Cari belanja">
 <div class="gulir"><table><thead><tr><th>No</th><th>Nama</th><th>Booth</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="isiB"></tbody></table></div>
@@ -362,17 +370,41 @@ function belanjaPetugas(){
     a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
     a.download='top-spender-salebration.xlsx';a.click();
   };
+  const spinCol=db.collection('salebration_spin');
+  let aturSpin=null,spin=null,antre=Promise.resolve(),putaran=0;
+  async function urusSpin(){
+    const giliran=++putaran;if(!aturSpin||!spin){return}
+    const orangnya={};semua.filter(d=>d.status==='sah').forEach(d=>{const x=orangnya[d.hp]||(orangnya[d.hp]={...d,total:0});x.total+=d.nominal});
+    const baris2=[];
+    for(const x of Object.values(orangnya)){
+      const id=await sidik(x.hp),t=spin[id],ref=spinCol.doc(id);if(giliran!==putaran)return;
+      if(x.total>=aturSpin.minimal&&!t)antre=antre.then(()=>db.runTransaction(async tx=>{if(!(await tx.get(ref)).exists)tx.set(ref,{hadiah:null,serah:false})})).catch(()=>{});
+      if(x.total<aturSpin.minimal&&t&&!t.hadiah)ref.delete().catch(()=>{});
+      if(t){const tr=baris([x.no,x.nama,x.hp,t.hadiah||'Belum diputar']),td=tr.insertCell();
+        if(t.hadiah){if(t.serah)td.textContent='Sudah diserahkan';else{const b=document.createElement('button');b.type='button';b.textContent='Serahkan';
+          b.onclick=()=>{if(confirm(`Serahkan ${t.hadiah} ke ${x.nama}?`))ref.update({serah:true}).catch(e=>alert('Gagal ('+e.code+').'))};td.append(b)}}
+        baris2.push(tr)}
+    }
+    if(giliran===putaran)$('isiSpin').replaceChildren(...baris2);
+  }
+  $('fSpin').onsubmit=async e=>{e.preventDefault();
+    const minimal=Number($('sMin').value),hadiah=$('sHadiah').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!(minimal>0)||!hadiah.length||hadiah.length>10){alert('Isi minimal belanja dan 1 sampai 10 hadiah.');return}
+    try{await undian.doc('spin').set({minimal,hadiah});alert('Pengaturan spin disimpan.')}catch(err){alert('Gagal ('+err.code+').')}
+  };
   return {
     mulai(){
+      const lepasSpin=[undian.doc('spin').onSnapshot(d=>{aturSpin=d.exists?d.data():null;if(aturSpin){$('sMin').value=aturSpin.minimal;$('sHadiah').value=aturSpin.hadiah.join('\n')}urusSpin()},()=>{}),
+        spinCol.onSnapshot(q=>{spin={};q.docs.forEach(d=>spin[d.id]=d.data());urusSpin()},e=>alert('Data spin tidak bisa dibaca ('+e.code+'). Periksa Rules.'))];
       const lepasUndian=[undian.doc('pengaturan').onSnapshot(d=>{atur=d.exists?d.data():null;if(atur){$('pMulai').value=keInput(atur.mulai);$('pSelesai').value=keInput(atur.selesai);$('pJumlah').value=atur.jumlah}info();gambar()},gagal),
         undian.doc('pemenang').onSnapshot(d=>{diumumkan=d.exists;info()},()=>{})];
-      lepas=[...lepasUndian,db.collectionGroup('salebration_belanja').onSnapshot(s=>{semua=s.docs.map(d=>({...d.data(),ref:d.ref}));gambar()},err=>alert('Data belanja tidak bisa dibaca ('+err.code+'). Periksa Rules.')),
+      lepas=[...lepasUndian,...lepasSpin,db.collectionGroup('salebration_belanja').onSnapshot(s=>{semua=s.docs.map(d=>({...d.data(),ref:d.ref}));gambar();urusSpin()},err=>alert('Data belanja tidak bisa dibaca ('+err.code+'). Periksa Rules.')),
         boothCol.onSnapshot(s=>{booth=boothDari(s);isiBooth($('mBooth'),booth.map(b=>b.nama));
           $('daftarB').replaceChildren(...booth.map(b=>{const tr=document.createElement('tr'),h=document.createElement('button');
             tr.insertCell().append(gambarBrand(b));tr.insertCell().textContent=b.nama;h.textContent='Hapus';h.type='button';
             h.onclick=()=>{if(confirm('Hapus booth '+b.nama+'?'))b.ref.delete().catch(e=>alert('Gagal ('+e.code+').'))};tr.insertCell().append(h);return tr}))})];
     },
-    stop(){lepas.forEach(f=>f());lepas=[];semua=[];gambar()}
+    stop(){lepas.forEach(f=>f());lepas=[];semua=[];spin=null;gambar()}
   };
 }
 const pulih=db.collection('salebration_pulih');
@@ -421,9 +453,9 @@ function popUp(id,isi,tombol){
   if(!d.open)d.showModal();
 }
 async function popPromo(){
-  let p;try{p=(await undian.doc('pengaturan').get()).data()}catch(e){}
-  if($('juara'))return;
-  popUp('promoPop','<section id="promo"><div class="piala" aria-hidden="true">🏆</div><h2>Undian Berhadiah<br>Top Spender!</h2><p>Belanja paling banyak dan menangkan hadiahnya 🎁</p><p><b>'+(p?'Periode '+waktu(p.mulai)+' sampai '+waktu(p.selesai):'Periode akan diumumkan panitia')+'</b></p><ol><li><b>🛍️</b>Belanja di booth</li><li><b>📱</b>Input nominal</li><li><b>🧾</b>Verifikasi struk</li></ol><small>Hanya belanja dalam periode dan sudah diverifikasi panitia yang dihitung.</small></section>','Siap, ikut!');
+  let p,sp;try{p=(await undian.doc('pengaturan').get()).data();sp=(await undian.doc('spin').get()).data()}catch(e){}
+  if($('juaraPop')?.open)return;
+  popUp('promoPop','<section id="promo"><div class="piala" aria-hidden="true">🏆</div><h2>Undian Berhadiah<br>Top Spender!</h2><p>Belanja paling banyak dan menangkan hadiahnya 🎁</p><p><b>'+(p?'Periode '+waktu(p.mulai)+' sampai '+waktu(p.selesai):'Periode akan diumumkan panitia')+'</b></p><ol><li><b>🛍️</b>Belanja di booth</li><li><b>📱</b>Input nominal</li><li><b>🧾</b>Verifikasi struk</li></ol><small>Hanya belanja dalam periode dan sudah diverifikasi panitia yang dihitung.</small>'+(sp?'<p><b>🎡 Spin the Wheel:</b> belanja minimal '+rp(sp.minimal)+', putar roda dan dapatkan merchandise!</p>':'')+'</section>','Siap, ikut!');
   konfeti(40);
 }
 function pantauJuara(hp){
@@ -435,10 +467,43 @@ function pantauJuara(hp){
     konfeti(150);
   },()=>{});
 }
+function gambarRoda(c,hadiah){
+  const x=c.getContext('2d'),n=hadiah.length,a=2*Math.PI/n,warna=['#d81b60','#ffb300','#8e0e4f','#f0621e','#00897b'];
+  hadiah.forEach((h,i)=>{const m=-Math.PI/2+i*a;x.beginPath();x.moveTo(300,300);x.arc(300,300,298,m,m+a);x.fillStyle=warna[(i%5===0&&i===n-1&&n>1)?2:i%5];x.fill();
+    x.save();x.translate(300,300);x.rotate(m+a/2);x.fillStyle='#fff';x.font='bold 26px sans-serif';x.textAlign='right';x.textBaseline='middle';x.fillText(h.slice(0,16),280,0);x.restore()});
+}
+async function pasangSpin(hp){
+  if($('spinInfo'))return;
+  const kotak=document.createElement('div');kotak.id='spinInfo';$('belanja').prepend(kotak);
+  const ref=db.collection('salebration_spin').doc(await sidik(hp));let atur=null,tiketSpin=null,berputar=false,diberi=false;
+  function tampil(){
+    if(!atur){kotak.hidden=true;return}kotak.hidden=false;
+    const p=document.createElement('p'),b=document.createElement('button');b.type='button';b.className='utama';
+    if(!tiketSpin)p.textContent=`🎡 Spin the Wheel: belanja terverifikasi minimal ${rp(atur.minimal)} dapat 1x putar, hadiah merchandise!`;
+    else if(tiketSpin.hadiah)p.textContent=`🎁 Hadiah spin Anda: ${tiketSpin.hadiah}. `+(tiketSpin.serah?'Sudah diambil.':'Tunjukkan layar ini ke panitia.');
+    else{p.textContent='🎡 Selamat! Anda mendapat 1x putar roda hadiah.';b.textContent='Putar sekarang';b.onclick=buka}
+    kotak.replaceChildren(p,...(b.textContent?[b]:[]));
+  }
+  function buka(){
+    popUp('spinPop','<div style="padding:16px"><h2>Spin the Wheel</h2><div id="roda"><canvas width="600" height="600"></canvas></div><p id="hasilSpin" role="status"></p><button type="button" id="putar" class="utama">PUTAR!</button></div>','Tutup');
+    const hadiah=atur.hadiah,c=$('roda').firstChild;gambarRoda(c,hadiah);
+    $('putar').onclick=async()=>{
+      $('putar').disabled=true;berputar=true;
+      const i=crypto.getRandomValues(new Uint32Array(1))[0]%hadiah.length;
+      try{await db.runTransaction(async tx=>{const d=await tx.get(ref);if(!d.exists||d.data().hadiah)throw Object.assign(new Error(),{code:'sudah-diputar'});tx.update(ref,{hadiah:hadiah[i],tSpin:Date.now()})})}
+      catch(err){berputar=false;$('hasilSpin').textContent='Gagal memutar ('+err.code+'). Hubungi panitia.';return}
+      c.style.transform=`rotate(${360*6-(i+.5)*360/hadiah.length}deg)`;
+      setTimeout(()=>{berputar=false;$('hasilSpin').textContent=`Selamat! Anda mendapat ${hadiah[i]}. Tunjukkan ke panitia.`;$('putar').hidden=true;konfeti(120);tampil()},gerak()?4600:100);
+    };
+  }
+  undian.doc('spin').onSnapshot(d=>{atur=d.exists?d.data():null;tampil()},()=>{});
+  ref.onSnapshot(d=>{tiketSpin=d.exists?d.data():null;if(berputar)return;tampil();if(tiketSpin&&!tiketSpin.hadiah&&atur&&!diberi){diberi=true;konfeti(60)}},()=>{});
+}
 function formPublik(){
+  if(!$('lihatProgram')){const b=document.createElement('button');b.type='button';b.id='lihatProgram';b.textContent='🎁 Lihat program';b.onclick=popPromo;document.body.append(b)}
   try{const h=localStorage.getItem('salebration-hp');if(h)pantauJuara(h)}catch(e){}
   $('publik').hidden=false;document.body.classList.add('publik');
-  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){konfeti(60);belanjaPeserta(v);siapkanPasang(v);popPromo();
+  const tiket=v=>{$('f').hidden=true;$('sukses').hidden=false;$('no').textContent=String(v.no).padStart(3,'0');$('siapa').textContent=v.nama+', '+v.hari;if(v.kunci){konfeti(60);belanjaPeserta(v);siapkanPasang(v);popPromo();pasangSpin(v.hp);
       try{if(localStorage.getItem('salebration-hp')!==v.hp){localStorage.setItem('salebration-hp',v.hp);pantauJuara(v.hp)}}catch(e){pantauJuara(v.hp)}}
     if(v.hp)wa.doc(hariIni()+'_'+v.hp).onSnapshot({includeMetadataChanges:true},d=>{
       if(d.metadata.fromCache||d.metadata.hasPendingWrites||(d.exists&&d.data().no===v.no))return;
@@ -535,7 +600,7 @@ async function resetSemua(){
   const tombol=$('reset');tombol.disabled=true;tombol.textContent='Menghapus…';
   try{
     const server={source:'server'};
-    const dok=[...(await db.collectionGroup('salebration_belanja').get(server)).docs,...(await col.get(server)).docs,...(await wa.get(server)).docs];
+    const dok=[...(await db.collection('salebration_spin').get(server)).docs,...(await db.collectionGroup('salebration_belanja').get(server)).docs,...(await col.get(server)).docs,...(await wa.get(server)).docs];
     for(let i=0;i<dok.length;i+=400){const b=db.batch();dok.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}
     await hitung.delete();
     alert('Selesai. Pendaftar berikutnya mendapat nomor 1.');
